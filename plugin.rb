@@ -72,6 +72,8 @@ after_initialize do
     begin
       require_dependency File.expand_path("app/jobs/regular/backfill_blackboard_solution_flag", __dir__)
       require_dependency File.expand_path("app/jobs/regular/blackboard_owner_push", __dir__)
+      require_dependency File.expand_path("app/jobs/regular/sorumatik_delete_user_topics", __dir__)
+      require_dependency File.expand_path("app/jobs/regular/sorumatik_account_cleanup", __dir__)
     rescue LoadError, NameError => e
       Rails.logger.error("discourse-fcm-notifications backfill disabled: #{e.class}: #{e.message}")
     end
@@ -97,6 +99,16 @@ after_initialize do
         next unless DiscourseFcmNotifications::Pusher.has_tokens?(user)
         Jobs.enqueue(:send_fcm_notifications, user_id: user.id, payload: payload)
       end
+    end
+
+    # A forum account removed outside the app (admin delete or anonymize) also
+    # loses its Sorumatik data. The job is safe to repeat after an app deletion.
+    DiscourseEvent.on(:user_destroyed) do |user|
+      Jobs.enqueue(:sorumatik_account_cleanup, user_id: user.id) if user&.id
+    end
+    DiscourseEvent.on(:user_anonymized) do |args|
+      user = args.is_a?(Hash) ? args[:user] : args
+      Jobs.enqueue(:sorumatik_account_cleanup, user_id: user.id) if user&.id
     end
 
     # The job self-schedules hourly and evaluates each user's local Sunday
