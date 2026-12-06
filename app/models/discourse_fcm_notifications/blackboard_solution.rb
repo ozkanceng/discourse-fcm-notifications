@@ -45,17 +45,19 @@ module DiscourseFcmNotifications
       errors.add(:solution_json, 'exceeds blackboard payload limits') unless valid
     end
 
-    # v5: 3-12 steps of 1-8 spoken segments (plain text) and up to 12 board
+    # v5: 1-40 steps of spoken segments or speech_text and up to 20 board
     # operations; the app validates the full schema before storing.
     def v5_payload_limits
       steps = solution_json['steps']
-      valid = solution_json.to_json.bytesize <= 512_000 && steps.is_a?(Array) && steps.size.between?(1, 12)
+      valid = solution_json.to_json.bytesize <= 512_000 && steps.is_a?(Array) && steps.size.between?(1, 40)
       valid &&= steps.all? do |step|
-        segments = step.is_a?(Hash) ? step['segments'] : nil
-        ops = step.is_a?(Hash) ? (step['operations'] || []) : nil
-        segments.is_a?(Array) && segments.size.between?(1, 8) &&
-          segments.all? { |seg| seg.is_a?(Hash) && seg['text'].is_a?(String) && seg['text'].size.between?(1, 400) } &&
-          ops.is_a?(Array) && ops.size <= 12 && ops.all? { |op| op.is_a?(Hash) }
+        next false unless step.is_a?(Hash)
+        segments = step['segments']
+        has_segments = segments.is_a?(Array) && segments.size.between?(1, 8) &&
+          segments.all? { |seg| seg.is_a?(Hash) && seg['text'].is_a?(String) && seg['text'].size.between?(1, 400) }
+        has_speech = [step['speech_text'], step['speech']].any? { |t| t.is_a?(String) && t.strip.size.between?(1, 4096) }
+        ops = step['operations'] || []
+        (has_segments || has_speech) && ops.is_a?(Array) && ops.size <= 20 && ops.all? { |op| op.is_a?(Hash) }
       end
       errors.add(:solution_json, 'exceeds blackboard payload limits') unless valid
     end

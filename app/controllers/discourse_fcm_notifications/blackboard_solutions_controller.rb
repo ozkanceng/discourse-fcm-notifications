@@ -120,10 +120,8 @@ module DiscourseFcmNotifications
       unless record.persisted?
         return render json: { error: 'generation_ownership_required' }, status: :conflict
       end
-      unless v5?
-        Jobs.enqueue(:blackboard_audio, solution_id: record.id)
-        mark_topic_has_solution(topic)
-      end
+      Jobs.enqueue(:blackboard_audio, solution_id: record.id) unless v5?
+      mark_topic_has_solution(topic)
       notify_topic_owner(record)
       Rails.logger.info("blackboard generation_stored topic=#{topic.id} user=#{current_user.id}")
       render json: { available: true, solution: record.solution_json, quota: lease.quota }, status: :created
