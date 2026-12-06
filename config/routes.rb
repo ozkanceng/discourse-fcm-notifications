@@ -31,5 +31,7 @@ Discourse::Application.routes.draw do
     post '/blackboard-help' => 'blackboard_extras#help'
     post '/blackboard-share' => 'blackboard_extras#share'
     get '/blackboard-share/:token' => 'blackboard_extras#share_show'
+    get '/account' => 'account#show'
+    post '/account/delete' => 'account#destroy'
   end
 end
