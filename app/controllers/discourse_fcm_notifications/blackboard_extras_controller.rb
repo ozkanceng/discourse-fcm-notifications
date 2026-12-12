@@ -105,12 +105,11 @@ module DiscourseFcmNotifications
     end
 
     def help_key
-      "sorumatik:blackboard:help:#{current_user.id}:#{Time.now.utc.strftime('%Y-%m-%d')}"
+      "sorumatik:blackboard:help:#{current_user.id}:#{IstanbulDay.key}"
     end
 
     def reset_at
-      now = Time.now.utc
-      Time.utc(now.year, now.month, now.day) + 86_400
+      IstanbulDay.next_reset
     end
 
     def accessible_topic(id)

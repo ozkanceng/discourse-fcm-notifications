@@ -4,7 +4,7 @@ require 'securerandom'
 module DiscourseFcmNotifications
   # One atomic Redis operation reserves both source ownership and an account
   # slot. Expired reservations are refunded; completed generations last until
-  # the UTC day boundary. A replay never reserves a slot. A user can take over
+  # the end of the Istanbul day (IstanbulDay). A replay never reserves a slot. A user can take over
   # their own lease: a client that lost its connection could not cancel it and
   # would otherwise be locked out of that source until the lease expires.
   class BlackboardGeneration
@@ -33,7 +33,7 @@ module DiscourseFcmNotifications
       return 1
     LUA
     # Grants one extra slot for a verified rewarded ad: once per AdMob
-    # transaction, at most ARGV[1] per user and UTC day.
+    # transaction, at most ARGV[1] per user and Istanbul day.
     GRANT = <<~LUA
       if redis.call('SET', KEYS[2], '1', 'NX', 'EX', 172800) == false then return -1 end
       local granted = tonumber(redis.call('GET', KEYS[1]) or '0')
@@ -52,9 +52,9 @@ module DiscourseFcmNotifications
       @lock_key = self.class.lock_key_for(topic_id: topic_id, language: language, version: version, fingerprint: fingerprint)
       @user_id = user_id
       now = Time.now.utc
-      @reset_at = Time.utc(now.year, now.month, now.day) + 86_400
+      @reset_at = IstanbulDay.next_reset(now)
       @api_quota = api_quota
-      @quota_key = "sorumatik:blackboard:#{api_quota ? 'apiquota' : 'quota'}:#{user_id}:#{now.strftime('%Y-%m-%d')}"
+      @quota_key = "sorumatik:blackboard:#{api_quota ? 'apiquota' : 'quota'}:#{user_id}:#{IstanbulDay.key(now)}"
       @extra_key = self.class.extra_key(user_id, now)
     end
 
@@ -76,7 +76,7 @@ module DiscourseFcmNotifications
     end
 
     def self.extra_key(user_id, now = Time.now.utc)
-      "sorumatik:blackboard:extra:#{user_id}:#{now.utc.strftime('%Y-%m-%d')}"
+      "sorumatik:blackboard:extra:#{user_id}:#{IstanbulDay.key(now)}"
     end
 
     def self.rewarded_limit
@@ -86,7 +86,7 @@ module DiscourseFcmNotifications
     # Adds one generation for today after a verified rewarded ad.
     # Returns :granted, :duplicate (same transaction) or :limit_reached.
     def self.grant_reward!(user_id:, transaction_id:, now: Time.now.utc)
-      reset = Time.utc(now.year, now.month, now.day) + 86_400
+      reset = IstanbulDay.next_reset(now)
       result = Discourse.redis.eval(GRANT,
         keys: script_keys(extra_key(user_id, now), "sorumatik:blackboard:ssv:#{transaction_id}"),
         argv: [rewarded_limit, reset.to_i + LEASE_SECONDS]).to_i
@@ -135,7 +135,9 @@ module DiscourseFcmNotifications
       return false unless owner?(token)
       reserved_reset = Integer(token.split(':')[1], exception: false)
       return false unless reserved_reset
-      reserved_date = Time.at(reserved_reset - 86_400).utc.strftime('%Y-%m-%d')
+      # The day the slot was reserved on; a token from before the switch to
+      # Istanbul days (reset at 00:00 UTC) still maps to its own UTC date.
+      reserved_date = IstanbulDay.key(Time.at(reserved_reset - 86_400))
       namespace = self.class.api_token?(token) ? 'apiquota' : 'quota'
       reserved_key = "sorumatik:blackboard:#{namespace}:#{@user_id}:#{reserved_date}"
       Discourse.redis.eval(FINISH, keys: self.class.script_keys(lock_key, reserved_key), argv: [token, commit ? 'commit' : 'cancel', reserved_reset]).to_i == 1
