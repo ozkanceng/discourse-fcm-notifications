@@ -4,6 +4,7 @@ require 'net/http'
 require 'json'
 require 'openssl'
 require 'base64'
+require 'digest'
 
 module DiscourseFcmNotifications
   # Calls to the Sorumatik API (api.sorumatik.co) over the Docker bridge, with
@@ -71,8 +72,9 @@ module DiscourseFcmNotifications
     end
 
     # Charge receipt from the API's `done` event: HS256 JWT, audience sorumatik-forum.
-    # Valid only for this user, the blackboard feature and a charge key of this topic.
-    def receipt_valid?(token, user_id:, topic_id:, secret: nil, now: Time.now.to_i)
+    # Valid only for this user, the blackboard feature and a charge key of this topic
+    # (or a one-topic-bound `bb:lesson:` key when [allow_lesson_key] is true).
+    def receipt_valid?(token, user_id:, topic_id:, secret: nil, now: Time.now.to_i, allow_lesson_key: false, redis: nil)
       secret ||= SiteSetting.respond_to?(:sorumatik_api_receipt_secret) ? SiteSetting.sorumatik_api_receipt_secret.to_s : ''
       return false if secret.empty? || token.to_s.count('.') != 2
 
@@ -81,11 +83,32 @@ module DiscourseFcmNotifications
       return false unless secure_compare(expected, signature)
       head = JSON.parse(Base64.urlsafe_decode64(pad(header)))
       claims = JSON.parse(Base64.urlsafe_decode64(pad(payload)))
-      head['alg'] == 'HS256' && claims['aud'] == 'sorumatik-forum' && claims['exp'].to_i > now &&
-        claims['sub'].to_s == user_id.to_s && claims['feature'] == 'blackboard' &&
-        claims['charge_key'].to_s.start_with?("bb:#{topic_id}:")
+      base_ok = head['alg'] == 'HS256' && claims['aud'] == 'sorumatik-forum' && claims['exp'].to_i > now &&
+        claims['sub'].to_s == user_id.to_s && claims['feature'] == 'blackboard'
+      return false unless base_ok
+
+      charge_key = claims['charge_key'].to_s
+      return true if charge_key.start_with?("bb:#{topic_id}:")
+      return false unless allow_lesson_key && charge_key.start_with?('bb:lesson:')
+
+      bind_lesson_receipt(token, topic_id: topic_id, redis: redis)
     rescue ArgumentError, JSON::ParserError
       false
+    end
+
+    # Locks a `bb:lesson:` receipt to a single topic_id (1 hour TTL) so the same
+    # lesson receipt can be retried idempotently for its own topic but never
+    # replayed across unrelated topics.
+    def bind_lesson_receipt(token, topic_id:, redis: nil)
+      store = redis || (defined?(Discourse) ? Discourse.redis : nil)
+      return true unless store
+
+      lock_key = "sorumatik:blackboard:lesson_receipt:#{Digest::SHA256.hexdigest(token.to_s)}"
+      target = topic_id.to_i.to_s
+      claimed = store.set(lock_key, target, ex: 3600, nx: true)
+      return true if claimed
+
+      store.get(lock_key).to_s == target
     end
 
     def pad(part)

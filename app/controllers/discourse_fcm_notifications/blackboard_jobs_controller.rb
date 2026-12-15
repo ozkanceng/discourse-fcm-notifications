@@ -2,7 +2,8 @@
 
 module DiscourseFcmNotifications
   # The Sorumatik API reports a Kara Tahta job it finished for a student who
-  # left the app. Only the API calls this, with the forum's service token.
+  # left the app, and asks about the topics of the video lessons it shares.
+  # Only the API calls this, with the forum's service token.
   class BlackboardJobsController < ::ApplicationController
     requires_plugin PLUGIN_NAME
     skip_before_action :preload_json
@@ -12,6 +13,7 @@ module DiscourseFcmNotifications
     before_action :ensure_service_token
 
     STATUSES = %w[ready failed].freeze
+    LESSON_TAG = 'video-lesson'
 
     def finished
       job_id = params[:job_id].to_s
@@ -26,6 +28,23 @@ module DiscourseFcmNotifications
       Jobs.enqueue(:blackboard_job_push, job_id: job_id, user_id: user_id, topic_id: topic_id,
                    language: params[:language].to_s, status: status)
       render json: { status: 'accepted' }, status: :accepted
+    end
+
+    # What the API needs to share a video lesson with other students: whose
+    # topic it is and that members can still see it. A deleted or unlisted
+    # topic takes its lesson down.
+    def lesson_topic
+      topic_id = Integer(params[:topic_id], exception: false)
+      return render json: { error: 'invalid_request' }, status: :unprocessable_entity unless topic_id
+
+      topic = Topic.find_by(id: topic_id)
+      visible = topic.present? && topic.visible? && !topic.private_message?
+      render json: {
+        topic_id: topic_id,
+        visible: visible,
+        user_id: visible ? topic.user_id : nil,
+        video_lesson: visible && topic.tags.where(name: LESSON_TAG).exists?,
+      }
     end
 
     private

@@ -75,7 +75,12 @@ module DiscourseFcmNotifications
       end
       # A slot reserved without counting (the API charged it) is stored only with the API's receipt.
       if BlackboardGeneration.api_token?(params[:generation_token]) &&
-         !SorumatikApi.receipt_valid?(params[:charge_receipt].to_s, user_id: current_user.id, topic_id: topic.id)
+         !SorumatikApi.receipt_valid?(
+           params[:charge_receipt].to_s,
+           user_id: current_user.id,
+           topic_id: topic.id,
+           allow_lesson_key: lesson_topic_owned_by_current_user?(topic),
+         )
         lease.finish(params[:generation_token].to_s, commit: false)
         return render json: { error: 'charge_receipt_required' }, status: :payment_required
       end
@@ -347,6 +352,13 @@ module DiscourseFcmNotifications
       return nil if topic.archetype.to_s == 'private_message' || topic.private_message?
       return nil unless Guardian.new(current_user).can_see?(topic)
       topic
+    end
+
+    def lesson_topic_owned_by_current_user?(topic)
+      return false unless topic && current_user && topic.user_id == current_user.id
+      return false unless topic.respond_to?(:tags)
+
+      topic.tags.where(name: 'video-lesson').exists?
     end
   end
 end

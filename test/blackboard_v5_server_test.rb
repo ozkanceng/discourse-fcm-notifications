@@ -16,7 +16,9 @@ module DiscourseFcmNotifications
 end
 
 require_relative '../app/services/discourse_fcm_notifications/admob_ssv_verifier'
+require_relative '../app/services/discourse_fcm_notifications/sorumatik_api'
 require_relative '../app/controllers/discourse_fcm_notifications/blackboard_solutions_controller'
+require_relative '../app/controllers/discourse_fcm_notifications/blackboard_jobs_controller'
 
 class BlackboardV5ServerTest < Minitest::Test
   Verifier = DiscourseFcmNotifications::AdmobSsvVerifier
@@ -82,5 +84,94 @@ class BlackboardV5ServerTest < Minitest::Test
     assert check.call('ID3' + "\0" * 61, 'mp3')
     assert check.call("\xFF\xFB".b + "\0".b * 62, 'mp3')
     refute check.call('#!/bin/sh rm -rf' + ' ' * 50, 'mp3')
+  end
+
+  class FakeRedis
+    def initialize
+      @store = {}
+    end
+
+    def set(key, value, ex: nil, nx: false)
+      return false if nx && @store.key?(key)
+
+      @store[key] = value.to_s
+      true
+    end
+
+    def get(key)
+      @store[key]
+    end
+  end
+
+  def sign_receipt(claims, secret:)
+    header = Base64.urlsafe_encode64(JSON.generate('alg' => 'HS256', 'typ' => 'JWT'), padding: false)
+    payload = Base64.urlsafe_encode64(JSON.generate(claims), padding: false)
+    sig = Base64.urlsafe_encode64(OpenSSL::HMAC.digest('SHA256', secret, "#{header}.#{payload}"), padding: false)
+    "#{header}.#{payload}.#{sig}"
+  end
+
+  def test_lesson_receipt_is_bound_to_single_topic_and_rejects_replay
+    secret = 'test-receipt-secret'
+    now = 1_765_000_000
+    redis = FakeRedis.new
+    lesson_token = sign_receipt(
+      {
+        'aud' => 'sorumatik-forum',
+        'sub' => '42',
+        'feature' => 'blackboard',
+        'charge_key' => 'bb:lesson:abcdef1234567890abcdef12',
+        'exp' => now + 600,
+      },
+      secret: secret,
+    )
+
+    api = DiscourseFcmNotifications::SorumatikApi
+    # Rejected when allow_lesson_key is false (normal non-lesson topic)
+    refute api.receipt_valid?(lesson_token, user_id: 42, topic_id: 100, secret: secret, now: now, allow_lesson_key: false, redis: redis)
+    # Accepted on first video-lesson topic
+    assert api.receipt_valid?(lesson_token, user_id: 42, topic_id: 100, secret: secret, now: now, allow_lesson_key: true, redis: redis)
+    # Idempotent retry for the same topic succeeds
+    assert api.receipt_valid?(lesson_token, user_id: 42, topic_id: 100, secret: secret, now: now, allow_lesson_key: true, redis: redis)
+    # Replay onto a different topic is rejected
+    refute api.receipt_valid?(lesson_token, user_id: 42, topic_id: 200, secret: secret, now: now, allow_lesson_key: true, redis: redis)
+    # Wrong user is rejected
+    refute api.receipt_valid?(lesson_token, user_id: 99, topic_id: 100, secret: secret, now: now, allow_lesson_key: true, redis: redis)
+  end
+
+  FakeTopic = Struct.new(:id, :user_id, :shown, :tag, :pm) do
+    def visible?; shown; end
+    def private_message?; pm; end
+    def present?; true; end
+    def tags; self; end
+    def where(name:); Struct.new(:found) { def exists?; found; end }.new(tag == name); end
+  end
+
+  def ask_lesson_topic(id, topics)
+    Object.const_set(:Topic, Class.new) unless Object.const_defined?(:Topic)
+    Topic.define_singleton_method(:find_by) { |id:| topics[id] }
+    controller = DiscourseFcmNotifications::BlackboardJobsController.new
+    answer = nil
+    controller.define_singleton_method(:params) { { topic_id: id } }
+    controller.define_singleton_method(:render) { |json:, status: 200| answer = [status, json] }
+    nil.define_singleton_method(:present?) { false } unless nil.respond_to?(:present?)
+    controller.lesson_topic
+    answer
+  end
+
+  def test_the_api_learns_whose_lesson_a_topic_is
+    topics = {
+      1 => FakeTopic.new(1, 42, true, 'video-lesson', false),
+      2 => FakeTopic.new(2, 42, true, 'fizik', false),
+      3 => FakeTopic.new(3, 42, false, 'video-lesson', false),
+      4 => FakeTopic.new(4, 42, true, 'video-lesson', true),
+    }
+    ask = ->(id) { ask_lesson_topic(id, topics) }
+    assert_equal [200, { topic_id: 1, visible: true, user_id: 42, video_lesson: true }], ask.call('1')
+    assert_equal [200, { topic_id: 2, visible: true, user_id: 42, video_lesson: false }], ask.call('2')
+    # Unlisted, private or deleted: nothing about the topic but that it is gone.
+    %w[3 4 5].each do |id|
+      assert_equal [200, { topic_id: id.to_i, visible: false, user_id: nil, video_lesson: false }], ask.call(id)
+    end
+    assert_equal :unprocessable_entity, ask.call('1;x').first
   end
 end
