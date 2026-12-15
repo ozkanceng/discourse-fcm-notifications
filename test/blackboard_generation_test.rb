@@ -97,6 +97,7 @@ module Discourse
   end
 end
 
+require_relative '../app/services/discourse_fcm_notifications/istanbul_day'
 require_relative '../app/services/discourse_fcm_notifications/blackboard_generation'
 
 class BlackboardGenerationTest < Minitest::Test
