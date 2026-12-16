@@ -72,6 +72,10 @@ plugins:
     secret: true
     client: false
     description: 'Shared with the Sorumatik API (SORUMATIK_RECEIPT_SECRET): checks charge receipts of API-charged Kara Tahta videos'
+  sorumatik_payment_push_enabled:
+    default: true
+    client: false
+    description: 'Tell a subscriber (day 1 and day 3) that the store could not collect the PRO payment'
   blackboard_admob_ssv_enabled:
     default: false
     description: 'Accept AdMob rewarded-ad callbacks at /sorumatik/blackboard-rewarded/ssv (set this URL on the rewarded ad unit first)'

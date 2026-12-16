@@ -26,6 +26,7 @@ Discourse::Application.routes.draw do
     post '/blackboard-solutions/:topic_id' => 'blackboard_solutions#store'
     post '/blackboard-solutions/:topic_id/audio' => 'blackboard_solutions#upload_audio'
     post '/blackboard-jobs/finished' => 'blackboard_jobs#finished'
+    post '/payment-issues' => 'payment_issues#create'
     get '/lesson-topics/:topic_id' => 'blackboard_jobs#lesson_topic'
     get '/blackboard-quota' => 'blackboard_extras#quota'
     get '/blackboard-rewarded/ssv' => 'blackboard_extras#ssv'
