@@ -35,5 +35,10 @@ Discourse::Application.routes.draw do
     post '/blackboard-help' => 'blackboard_extras#help'
     post '/blackboard-share' => 'blackboard_extras#share'
     get '/blackboard-share/:token' => 'blackboard_extras#share_show'
+    post '/share-links' => 'share_links#create'
+  end
+  scope path: '/v', module: 'discourse_fcm_notifications', constraints: { code: /[A-Za-z0-9]{6,20}/ } do
+    get '/:code' => 'share_links#show'
+    get '/:code/image' => 'share_links#image'
   end
 end
