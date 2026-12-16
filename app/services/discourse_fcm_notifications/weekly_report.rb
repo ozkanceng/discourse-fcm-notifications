@@ -9,10 +9,10 @@ module DiscourseFcmNotifications
   # for the last days, next to the start values and the targets. Read-only.
   #   rake "sorumatik:weekly_report[7]"
   class WeeklyReport
-    # [start, target] as measured on 2026-12-16.
+    # [start, target] as measured on 2026-12-16; `lost` is 11 people in 8 days (11/783).
     PLAN = {
       asked: ['%49', '%70–75'], first_week: ['%28', '%40'], next_day: ['%20', '%30'],
-      unanswered: ['%3,8', '%1 altı'], lost: ['%7,4', '%1 altı'], payments: ['6/34', '10/34 düzeyi'],
+      unanswered: ['%3,8', '%1 altı'], lost: ['%1,4', '%1 altı'], payments: ['6/34', '10/34 düzeyi'],
     }.freeze
     FIRST_WEEK_DAYS = 8
     RETRY_SECONDS = 600
@@ -83,8 +83,11 @@ module DiscourseFcmNotifications
       (time.getutc + IstanbulDay::OFFSET).strftime('%d.%m.%Y')
     end
 
-    # Sends the server refused (422, 429) that no accepted send from the same
-    # address followed within 10 minutes. [lines] are web server log lines.
+    # People whose send the server refused (422, 429) and who got no accepted
+    # send on a later line within 10 minutes. The app often retries in the same
+    # second, so the order of the lines counts, not the clock. Refusals of one
+    # address less than 10 minutes apart are one lost question. [lines] are web
+    # server log lines, oldest first.
     def self.lost_sends(lines, since:)
       sends = Hash.new { |hash, key| hash[key] = [] }
       lines.each do |line|
@@ -94,16 +97,21 @@ module DiscourseFcmNotifications
         at = Time.strptime(match[1], '%d/%b/%Y:%H:%M:%S %z')
         sends[match[2]] << [at.to_i, match[4].to_i] if at >= since
       end
-      lost = sends.values.sum do |list|
-        list.sort!
-        list.each_with_index.count do |(at, status), index|
-          next false unless [422, 429].include?(status)
-          accepted = list[(index + 1)..].find { |_, later| later == 200 }
-          accepted.nil? || accepted[0] - at > RETRY_SECONDS
-        end
-      end
-      { lost: lost, accepted: sends.values.sum { |list| list.count { |_, status| status == 200 } } }
+      { lost: sends.values.sum { |list| lost_episodes(list) },
+        accepted: sends.values.sum { |list| list.count { |_, status| status == 200 } } }
     end
+
+    def self.lost_episodes(list)
+      last_lost = nil
+      list.each_with_index.count do |(at, status), index|
+        next false unless [422, 429].include?(status)
+        next false if list[(index + 1)..].any? { |later, result| result == 200 && later - at <= RETRY_SECONDS }
+        new_episode = last_lost.nil? || at - last_lost > RETRY_SECONDS
+        last_lost = at
+        new_episode
+      end
+    end
+    private_class_method :lost_episodes
 
     private
 
@@ -155,7 +163,7 @@ module DiscourseFcmNotifications
     def sends
       files = Dir[LOGS].reject { |file| file.include?('letsencrypt') || File.mtime(file) < @since }
       return if files.empty?
-      lines = files.lazy.flat_map do |file|
+      lines = files.sort_by { |file| File.mtime(file) }.lazy.flat_map do |file|
         (file.end_with?('.gz') ? Zlib::GzipReader : File).open(file) { |io| io.each_line.grep(%r{POST /posts\.json}n) }
       end
       self.class.lost_sends(lines, since: @since)
