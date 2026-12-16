@@ -52,6 +52,13 @@ module DiscourseFcmNotifications
       nil
     end
 
+    # The store (android | ios) where a failed payment stopped this user's PRO, or
+    # nil. Asked fresh, because the user may have just paid; raises when the API
+    # cannot answer, so the caller does not push on a guess.
+    def payment_issue(user_id)
+      request(:get, "/internal/v1/sorumatik/entitlements/#{user_id.to_i}", timeout: 8)['payment_issue']
+    end
+
     def pro?(user_id)
       entitlement(user_id)&.fetch('is_pro', false) == true
     end
