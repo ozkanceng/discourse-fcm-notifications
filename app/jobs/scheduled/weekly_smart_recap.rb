@@ -2,12 +2,15 @@
 
 module ::Jobs
   class WeeklySmartRecap < ::Jobs::Scheduled
-    # Hourly, so nobody's local Sunday 19:00 is missed.
+    # Hourly, so nobody's local Sunday 19:00 is missed. Sends nothing until an
+    # admin switches sorumatik_weekly_recap_push_enabled on.
     every 1.hour
 
     WINDOW = 7.days
 
     def execute(args)
+      return unless SiteSetting.sorumatik_weekly_recap_push_enabled
+
       users = if args[:user_id].present?
                 [User.find_by(id: args[:user_id])].compact
               else

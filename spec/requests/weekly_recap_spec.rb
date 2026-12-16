@@ -8,6 +8,7 @@ RSpec.describe 'weekly recap' do
 
   before do
     SiteSetting.fcm_notifications_enabled = true
+    SiteSetting.sorumatik_weekly_recap_push_enabled = true
     freeze_time sunday
     user.user_option.update!(timezone: 'Europe/Istanbul')
     allow(DiscourseFcmNotifications::SharedLessons).to receive(:list)
@@ -48,6 +49,10 @@ RSpec.describe 'weekly recap' do
     Jobs::WeeklySmartRecap.new.execute({})
     expect(sent).to be_empty
     wrong_answer('e3')
+    SiteSetting.sorumatik_weekly_recap_push_enabled = false
+    Jobs::WeeklySmartRecap.new.execute({})
+    expect(sent).to be_empty
+    SiteSetting.sorumatik_weekly_recap_push_enabled = true
     2.times { Jobs::WeeklySmartRecap.new.execute({}) }
     expect(sent.map { |message| message[:type] }).to eq(['weekly_recap'])
   end
