@@ -1,16 +1,18 @@
 # frozen_string_literal: true
 
 module ::Jobs
-  class WeeklySmartRecap < ::Jobs::Base
+  class WeeklySmartRecap < ::Jobs::Scheduled
+    # Hourly, so nobody's local Sunday 19:00 is missed.
+    every 1.hour
+
     WINDOW = 7.days
 
     def execute(args)
-      lock_key = "sorumatik:smart_recap:job_lock"
-      return unless Discourse.redis.set(lock_key, "1", nx: true, ex: 300)
       users = if args[:user_id].present?
                 [User.find_by(id: args[:user_id])].compact
               else
                 user_ids = DiscourseFcmNotifications::SorumatikStudyEvent
+                  .where(event_type: DiscourseFcmNotifications::StudyEventIntake::STUDY_TYPES)
                   .where("occurred_at >= ?", WINDOW.ago)
                   .distinct
                   .pluck(:user_id)
@@ -18,9 +20,6 @@ module ::Jobs
               end
 
       users.each { |user| send_recap_if_due(user) }
-    ensure
-      # Run hourly so a worker restart cannot miss a user's local 19:00 slot.
-      Jobs.enqueue_in(1.hour, :weekly_smart_recap) if defined?(Jobs)
     end
 
     private
@@ -38,13 +37,14 @@ module ::Jobs
       return if Discourse.redis.get(key)
 
       events = DiscourseFcmNotifications::SorumatikStudyEvent
-        .where(user_id: user.id, occurred_at: 7.days.ago..Time.zone.now)
+        .where(user_id: user.id, event_type: DiscourseFcmNotifications::StudyEventIntake::STUDY_TYPES,
+               occurred_at: WINDOW.ago..Time.zone.now)
       return if events.empty?
 
       areas = Hash.new(0)
       events.each do |event|
         payload = event.payload.is_a?(Hash) ? event.payload : {}
-        area = payload['focus_area'] || payload['topic'] || payload['category'] || event.event_type
+        area = payload['focus_area'] || payload['topic'] || payload['category']
         area = area.to_s.strip
         areas[area] += 1 unless area.empty?
       end
