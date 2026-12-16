@@ -9,6 +9,7 @@ module DiscourseFcmNotifications
     POST_SECONDS = 600
     MIN_PEOPLE = 5
     MAX_PERCENT = 10
+    PROFILE = %w[User UserAssociatedAccount UserAvatar UserProfile].freeze
     IMAGES = %w[jpg jpeg png webp heic heif].freeze
 
     module_function
@@ -19,7 +20,7 @@ module DiscourseFcmNotifications
       from = to - WINDOW_SECONDS
       uploads = Upload.where(user_id: WeeklyReport.app_user_ids, extension: IMAGES, created_at: from..to)
                       .where('uploads.user_id > 0').where.not(id: avatar_ids(:custom_upload_id))
-                      .where.not(id: avatar_ids(:gravatar_upload_id)).pluck(:user_id, :created_at)
+                      .where.not(id: avatar_ids(:gravatar_upload_id)).where.not(id: profile_ids).pluck(:user_id, :created_at)
       posts = Post.unscoped.where(user_id: uploads.map(&:first).uniq, created_at: from..now).pluck(:user_id, :created_at)
       count(uploads, posts)
     end
@@ -38,6 +39,11 @@ module DiscourseFcmNotifications
 
     def alarm?(drops)
       drops[:lost] >= MIN_PEOPLE && drops[:lost] * 100 > drops[:uploaded] * MAX_PERCENT
+    end
+
+    # The picture a sign-in with Google brings along is an upload as well.
+    def profile_ids
+      UploadReference.where(target_type: PROFILE).select(:upload_id)
     end
 
     def avatar_ids(column)
