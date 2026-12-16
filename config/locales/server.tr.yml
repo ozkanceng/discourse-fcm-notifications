@@ -20,3 +20,18 @@ tr:
       private_message: '%{username} size özel mesaj gönderdi - %{site_title}'
       chat_message: '%{username} size sohbet mesajı gönderdi - %{site_title}'
       linked: '%{username}, "%{topic}" konunuza bağlantı verdi - %{site_title}'
+  system_messages:
+    sorumatik_ai_budget_almost:
+      title: "Yapay zekâ bütçesi bitmek üzere"
+      subject_template: "Aylık yapay zekâ bütçesinin %%80'i kullanıldı"
+      text_body_template: |
+        Yeni yapay zekâ özellikleri bu ayki ₺%{limit} bütçenin ₺%{spent} kadarını kullandı.
+
+        Bütçe dolunca üyeliksiz soru ay sonuna kadar kapanır. Üye olan öğrenciler etkilenmez.
+    sorumatik_ai_budget_used:
+      title: "Yapay zekâ bütçesi doldu"
+      subject_template: "Aylık yapay zekâ bütçesi doldu"
+      text_body_template: |
+        Yeni yapay zekâ özellikleri bu ayki ₺%{limit} bütçenin ₺%{spent} kadarını kullandı.
+
+        Üyeliksiz soru ay sonuna kadar kapandı. Diğer özellikler öğrenci başına günlük sınırlarıyla sürüyor.

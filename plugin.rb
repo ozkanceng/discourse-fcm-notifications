@@ -59,7 +59,8 @@ after_initialize do
   jobs_ready = begin
     require_dependency "jobs/base" unless defined?(::Jobs::Base)
     require_dependency File.expand_path("app/jobs/regular/blackboard_audio", __dir__)
-    require_dependency File.expand_path("app/jobs/regular/weekly_smart_recap", __dir__)
+    require_dependency File.expand_path("app/jobs/scheduled/weekly_smart_recap", __dir__)
+    require_dependency File.expand_path("app/jobs/scheduled/purge_study_events", __dir__)
     defined?(::Jobs::Base) && defined?(::Jobs::WeeklySmartRecap)
   rescue LoadError, NameError, StandardError => e
     Rails.logger.error(
@@ -99,10 +100,6 @@ after_initialize do
         Jobs.enqueue(:send_fcm_notifications, user_id: user.id, payload: payload)
       end
     end
-
-    # The job self-schedules hourly and evaluates each user's local Sunday
-    # 19:00 window before sending a compact recap.
-    Jobs.enqueue_in(1.hour, :weekly_smart_recap)
   else
     Rails.logger.error(
       "discourse-fcm-notifications: Discourse job API unavailable; " \

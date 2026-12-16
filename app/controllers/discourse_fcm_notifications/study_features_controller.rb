@@ -34,26 +34,14 @@ module DiscourseFcmNotifications
     end
 
     def study_events
+      # The app sends again what was not accepted, so a refused burst loses nothing.
+      RateLimiter.new(current_user, 'sorumatik-study-events', 60, 1.minute).performed!
       incoming = params[:events].is_a?(Array) ? params[:events] : []
-      accepted = 0
-      incoming.first(200).each do |raw_event|
-        event = if raw_event.respond_to?(:to_unsafe_h)
-                  raw_event.to_unsafe_h
-                else
-                  raw_event
-                end
-        next unless event.respond_to?(:[])
-
-        event_id = event['id'].to_s
-        next if event_id.blank? || SorumatikStudyEvent.exists?(user_id: current_user.id, event_id: event_id)
-        occurred_at = begin
-          Time.zone.parse(event['occurred_at'].to_s)
-        rescue ArgumentError, TypeError
-          Time.zone.now
-        end
-        SorumatikStudyEvent.create!(user_id: current_user.id, event_id: event_id, event_type: event['type'].to_s, payload: event, occurred_at: occurred_at)
-        accepted += 1
+      rows = incoming.first(200).filter_map do |event|
+        row = StudyEventIntake.normalize(event.respond_to?(:to_unsafe_h) ? event.to_unsafe_h.to_h : event)
+        row&.merge(user_id: current_user.id)
       end
+      accepted = rows.empty? ? 0 : SorumatikStudyEvent.insert_all(rows, unique_by: %i[user_id event_id]).length
       render json: { accepted: accepted }
     end
 

@@ -20,3 +20,18 @@ en:
       private_message: '%{username} sent you a private message in "%{topic}" - %{site_title}'
       chat_message: '%{username} sent you a chat message - %{site_title}'
       linked: '%{username} linked to your post from "%{topic}" - %{site_title}'
+  system_messages:
+    sorumatik_ai_budget_almost:
+      title: "AI budget almost used"
+      subject_template: "The monthly AI budget is 80%% used"
+      text_body_template: |
+        The new AI features used ₺%{spent} of this month's ₺%{limit}.
+
+        When the budget is used up, questions without an account close until next month. Students with an account notice nothing.
+    sorumatik_ai_budget_used:
+      title: "AI budget used up"
+      subject_template: "The monthly AI budget is used up"
+      text_body_template: |
+        The new AI features used ₺%{spent} of this month's ₺%{limit}.
+
+        Questions without an account are closed until next month. The other features go on with their daily limits per student.
