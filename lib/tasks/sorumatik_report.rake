@@ -7,4 +7,11 @@ unless Rake::Task.task_defined?('sorumatik:weekly_report')
     report = DiscourseFcmNotifications::WeeklyReport
     puts report.render(report.new(days: args[:days] || 7).data)
   end
+
+  desc 'Sorumatik: members of the last 24 hours who uploaded a photo but sent no question (read-only)'
+  task 'sorumatik:photo_drops' => :environment do
+    drops = DiscourseFcmNotifications::PhotoDrops.last_day
+    puts "Fotoğraf yükleyen #{drops[:uploaded]} üyenin #{drops[:lost]} tanesi 10 dakikada soru göndermedi" \
+         "#{' (uyarı sınırı aşıldı)' if DiscourseFcmNotifications::PhotoDrops.alarm?(drops)}"
+  end
 end

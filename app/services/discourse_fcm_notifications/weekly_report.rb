@@ -113,12 +113,15 @@ module DiscourseFcmNotifications
     end
     private_class_method :lost_episodes
 
+    # Members who signed in from the app.
+    def self.app_user_ids
+      UserApiKeyClient.joins(:keys).where(application_name: 'Sorumatik').select('user_api_keys.user_id')
+    end
+
     private
 
     def app_users
-      User.where('users.id > 0').where(
-        id: UserApiKeyClient.joins(:keys).where(application_name: 'Sorumatik').select('user_api_keys.user_id'),
-      )
+      User.where('users.id > 0').where(id: self.class.app_user_ids)
     end
 
     def new_members

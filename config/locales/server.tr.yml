@@ -35,3 +35,12 @@ tr:
         Yeni yapay zekâ özellikleri bu ayki ₺%{limit} bütçenin ₺%{spent} kadarını kullandı.
 
         Üyeliksiz soru ay sonuna kadar kapandı. Diğer özellikler öğrenci başına günlük sınırlarıyla sürüyor.
+    sorumatik_photo_drops:
+      title: "Soru gönderilemiyor olabilir"
+      subject_template: "Fotoğraf yükleyenlerin %%%{percent} kadarı soru göndermedi"
+      text_body_template: |
+        Son 24 saatte uygulamadan fotoğraf yükleyen %{uploaded} üyenin %{lost} tanesi sonraki 10 dakikada soru göndermedi. Uyarı sınırı %%10 ve en az 5 kişi.
+
+        Soru gönderme bozulmuş olabilir. Uygulamada bir test hesabıyla fotoğraflı soru gönderip kontrol et.
+
+        Bu mesaj günde en çok bir kez gelir.
