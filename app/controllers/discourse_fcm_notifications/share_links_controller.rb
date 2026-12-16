@@ -51,8 +51,8 @@ module DiscourseFcmNotifications
       expires_in 10.minutes, public: true
       response.headers['X-Robots-Tag'] = 'noindex'
       response.headers['X-Content-Type-Options'] = 'nosniff'
-      return send_file(COVER, type: 'image/png', disposition: 'inline') unless link.image_type
-      send_data link.image, type: link.image_type, disposition: 'inline'
+      # Not send_file: nginx only serves files below Discourse's own public folder.
+      send_data link.image_type ? link.image : File.binread(COVER), type: link.image_type || 'image/png', disposition: 'inline'
     end
 
     private
