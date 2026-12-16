@@ -19,4 +19,16 @@ unless Rake::Task.task_defined?('sorumatik:weekly_report')
   task 'sorumatik:step_reports' => :environment do
     puts DiscourseFcmNotifications::StepReport.table
   end
+
+  desc 'Sorumatik: how many members the one-time apology for non-ASCII names reaches (read-only)'
+  task 'sorumatik:unicode_apology:preview' => :environment do
+    puts DiscourseFcmNotifications::UnicodeApology.preview
+  end
+
+  desc 'Sorumatik: queue the one-time apology. Refill the energy on the API first. Needs CONFIRM=1'
+  task 'sorumatik:unicode_apology:send' => :environment do
+    puts DiscourseFcmNotifications::UnicodeApology.preview
+    abort 'Gönderilmedi. Önce API enerjiyi doldurmalı; sonra CONFIRM=1 ile çalıştır.' unless ENV['CONFIRM'] == '1'
+    puts "Sıraya alındı: #{DiscourseFcmNotifications::UnicodeApology.start!}"
+  end
 end

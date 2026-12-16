@@ -74,6 +74,7 @@ after_initialize do
       require_dependency File.expand_path("app/jobs/regular/backfill_blackboard_solution_flag", __dir__)
       require_dependency File.expand_path("app/jobs/regular/blackboard_owner_push", __dir__)
       require_dependency File.expand_path("app/jobs/regular/payment_issue_push", __dir__)
+      require_dependency File.expand_path("app/jobs/regular/unicode_apology_push", __dir__)
       require_dependency File.expand_path("app/jobs/scheduled/photo_drop_alert", __dir__)
     rescue LoadError, NameError => e
       Rails.logger.error("discourse-fcm-notifications optional jobs disabled: #{e.class}: #{e.message}")

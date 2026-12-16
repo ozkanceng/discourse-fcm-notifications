@@ -27,6 +27,14 @@ describe DiscourseFcmNotifications::DeviceToken do
       expect(DiscourseFcmNotifications::Pusher.tokens_for(user_b)).to eq(["shared-device-token"])
     end
 
+    it "keeps the build number of the app when an older call leaves it out" do
+      described_class.register!(user_a, "tok-phone", platform: "android", app_build: "294")
+      described_class.register!(user_a, "tok-phone", platform: "android")
+      described_class.register!(user_a, "tok-phone", app_build: "294; DROP")
+
+      expect(described_class.find_by(token: "tok-phone").app_build).to eq(294)
+    end
+
     it "replaces the previous token of the same device when it rotates" do
       described_class.register!(user_a, "old", device_id: "d1")
       described_class.register!(user_a, "new", device_id: "d1")

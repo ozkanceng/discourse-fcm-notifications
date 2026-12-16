@@ -17,11 +17,14 @@ module DiscourseFcmNotifications
     #
     # Registrations without a +device_id+ come from older app versions; they
     # are keyed by token only.
-    def self.register!(user, token, device_id: nil, platform: nil)
+    #
+    # +app_build+ is the build number of the app, sent since 3.3.35.
+    def self.register!(user, token, device_id: nil, platform: nil, app_build: nil)
       token = token.to_s.strip
       device_id = device_id.to_s.strip.presence
       platform = platform.to_s.strip.downcase
       platform = nil unless PLATFORMS.include?(platform)
+      app_build = app_build.to_s[/\A\d{1,8}\z/]&.to_i
       attempts = 0
 
       begin
@@ -35,6 +38,7 @@ module DiscourseFcmNotifications
           record.user_id = user.id
           record.device_id = device_id if device_id
           record.platform = platform if platform
+          record.app_build = app_build if app_build
           record.last_seen_at = Time.zone.now
           record.save!
           record

@@ -47,6 +47,7 @@ module ::DiscourseFcmNotifications
         params[:token],
         device_id: params[:device_id],
         platform: params[:platform],
+        app_build: params[:app_build].presence || request.headers['X-Sorumatik-App-Build'],
       )
       render json: { success: 'SUCCESS' }
     end
