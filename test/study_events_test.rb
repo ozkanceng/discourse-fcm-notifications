@@ -67,10 +67,21 @@ class StudyEventsTest < Minitest::Test
   end
 
   def test_lost_sends_are_refusals_without_a_later_success
-    lines = [line(1, 'a', 422), line(2, 'a', 200), line(1, 'b', 429), line(20, 'b', 200), line(5, 'c', 422),
-             line(6, 'd', 200), line(6, 'e', 422, agent: 'Mozilla/5.0'), 'GET /latest.json']
+    lines = [line(1, 'a', 422), line(1, 'b', 429), line(2, 'a', 200), line(5, 'c', 422), line(6, 'd', 200),
+             line(6, 'e', 422, agent: 'Mozilla/5.0'), 'GET /latest.json', line(20, 'b', 200)]
     assert_equal({ lost: 2, accepted: 3 }, Report.lost_sends(lines, since: NOW - 86_400))
     assert_equal({ lost: 0, accepted: 0 }, Report.lost_sends(lines, since: NOW))
+  end
+
+  def test_a_retry_in_the_same_second_is_not_lost
+    assert_equal({ lost: 0, accepted: 1 }, Report.lost_sends([line(1, 'a', 422), line(1, 'a', 200)], since: NOW - 86_400))
+    # The accepted send came first, so it does not answer the refused one.
+    assert_equal({ lost: 1, accepted: 1 }, Report.lost_sends([line(1, 'a', 200), line(1, 'a', 422)], since: NOW - 86_400))
+  end
+
+  def test_one_person_trying_again_and_again_is_one_loss
+    lines = [line(1, 'a', 422), line(1, 'a', 422), line(9, 'a', 429), line(40, 'a', 422), line(2, 'b', 422)]
+    assert_equal({ lost: 3, accepted: 0 }, Report.lost_sends(lines, since: NOW - 86_400))
   end
 
   def data(**changes)

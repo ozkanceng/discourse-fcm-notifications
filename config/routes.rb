@@ -25,6 +25,7 @@ Discourse::Application.routes.draw do
     post '/blackboard-solutions/:topic_id/generate' => 'blackboard_solutions#generate'
     post '/blackboard-solutions/:topic_id' => 'blackboard_solutions#store'
     post '/blackboard-solutions/:topic_id/audio' => 'blackboard_solutions#upload_audio'
+    post '/blackboard-solutions/:topic_id/report' => 'step_reports#create'
     post '/blackboard-jobs/finished' => 'blackboard_jobs#finished'
     post '/payment-issues' => 'payment_issues#create'
     post '/ai-budget-alerts' => 'ai_budget_alerts#create'
@@ -34,5 +35,11 @@ Discourse::Application.routes.draw do
     post '/blackboard-help' => 'blackboard_extras#help'
     post '/blackboard-share' => 'blackboard_extras#share'
     get '/blackboard-share/:token' => 'blackboard_extras#share_show'
+    post '/share-links' => 'share_links#create'
+    get '/weekly-recap' => 'weekly_recaps#show'
+  end
+  scope path: '/v', module: 'discourse_fcm_notifications', constraints: { code: /[A-Za-z0-9]{6,20}/ } do
+    get '/:code' => 'share_links#show'
+    get '/:code/image' => 'share_links#image'
   end
 end

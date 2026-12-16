@@ -72,6 +72,9 @@ plugins:
     secret: true
     client: false
     description: 'Shared with the Sorumatik API (SORUMATIK_RECEIPT_SECRET): checks charge receipts of API-charged Kara Tahta videos'
+  sorumatik_weekly_recap_push_enabled:
+    default: false
+    description: 'Send the weekly study summary on Sundays at 19:00 (Istanbul) to students with at least 3 activities'
   sorumatik_payment_push_enabled:
     default: true
     client: false

@@ -2,17 +2,20 @@
 
 module ::Jobs
   class WeeklySmartRecap < ::Jobs::Scheduled
-    # Hourly, so nobody's local Sunday 19:00 is missed.
+    # Hourly, so nobody's local Sunday 19:00 is missed. Sends nothing until an
+    # admin switches sorumatik_weekly_recap_push_enabled on.
     every 1.hour
 
     WINDOW = 7.days
 
     def execute(args)
+      return unless SiteSetting.sorumatik_weekly_recap_push_enabled
+
       users = if args[:user_id].present?
                 [User.find_by(id: args[:user_id])].compact
               else
                 user_ids = DiscourseFcmNotifications::SorumatikStudyEvent
-                  .where(event_type: DiscourseFcmNotifications::StudyEventIntake::STUDY_TYPES)
+                  .where(event_type: DiscourseFcmNotifications::WeeklyRecap::TYPES)
                   .where("occurred_at >= ?", WINDOW.ago)
                   .distinct
                   .pluck(:user_id)
@@ -34,37 +37,16 @@ module ::Jobs
       return unless now.sunday? && now.hour == 19
 
       key = "sorumatik:smart_recap:#{user.id}:#{now.to_date}"
-      return if Discourse.redis.get(key)
+      return if Discourse.redis.get(key) || DiscourseFcmNotifications::Pusher.push_disabled_by_user?(user)
 
-      events = DiscourseFcmNotifications::SorumatikStudyEvent
-        .where(user_id: user.id, event_type: DiscourseFcmNotifications::StudyEventIntake::STUDY_TYPES,
-               occurred_at: WINDOW.ago..Time.zone.now)
-      return if events.empty?
+      recap = DiscourseFcmNotifications::WeeklyRecap.for_user(user)
+      return if recap[:activities] < DiscourseFcmNotifications::WeeklyRecap::MIN_ACTIVITIES
 
-      areas = Hash.new(0)
-      events.each do |event|
-        payload = event.payload.is_a?(Hash) ? event.payload : {}
-        area = payload['focus_area'] || payload['topic'] || payload['category']
-        area = area.to_s.strip
-        areas[area] += 1 unless area.empty?
-      end
-      top_areas = areas.sort_by { |area, count| [-count, area] }.first(3)
-      summary = top_areas.each_with_index.map do |(area, count), index|
-        "#{index + 1}. #{area}: #{count} etkinlik"
-      end.join("\n")
-      summary = "Bu hafta çalışma etkinliğin kaydedildi." if summary.empty?
-
-      user_locale = if user.respond_to?(:effective_locale)
-                      user.effective_locale
-                    elsif user.respond_to?(:user_option)
-                      user.user_option&.locale
-                    end || (SiteSetting.default_locale if defined?(SiteSetting)) || I18n.locale.to_s
-
-      if DiscourseFcmNotifications::Pusher.push_smart_recap(user, summary, locale: user_locale)
+      if DiscourseFcmNotifications::Pusher.push_weekly_recap(user, recap)
         Discourse.redis.setex(key, 8.days.to_i, 'sent')
       end
     rescue StandardError => e
-      Rails.logger.error("Sorumatik Smart Recap failed for user #{user&.id}: #{e.class}: #{e.message}")
+      Rails.logger.error("Sorumatik weekly recap failed for user #{user&.id}: #{e.class}: #{e.message}")
     end
   end
 end

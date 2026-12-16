@@ -14,6 +14,16 @@ module DiscourseFcmNotifications
   module SorumatikApi
     CACHE_SECONDS = 300
 
+    # The API answered with something other than 200.
+    class RequestError < StandardError
+      attr_reader :code
+
+      def initialize(code)
+        @code = code.to_i
+        super("Sorumatik API #{code}")
+      end
+    end
+
     module_function
 
     def configured?(site_setting: SiteSetting)
@@ -33,7 +43,7 @@ module DiscourseFcmNotifications
       req.body = JSON.generate(body) if body
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https', open_timeout: 3,
                                  read_timeout: timeout) { |http| http.request(req) }
-      raise "Sorumatik API #{response.code}" unless response.code.to_i == 200
+      raise RequestError, response.code unless response.code.to_i == 200
       JSON.parse(response.body)
     end
 

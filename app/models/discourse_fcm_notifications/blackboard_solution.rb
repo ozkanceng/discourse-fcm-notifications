@@ -10,10 +10,14 @@ module DiscourseFcmNotifications
     # solution. Only apps that can parse it are served one (raw_ok=1).
     RAW = 'raw'
     MAX_RAW_BYTES = 400_000
+    # Students reported it as wrong. It is no longer served, so the next viewer
+    # gets a new one.
+    HIDDEN = 'hidden'
+    MAX_STEPS = 40
 
     validates :language, presence: true, inclusion: { in: LANGUAGES }
     validates :schema_version, inclusion: { in: [1, 2, 3, 5] }
-    validates :status, inclusion: { in: ['pending', 'ready', 'failed', RAW] }
+    validates :status, inclusion: { in: ['pending', 'ready', 'failed', RAW, HIDDEN] }
     validate :solution_schema
     validate :payload_limits
 
@@ -25,8 +29,32 @@ module DiscourseFcmNotifications
       prompt >= 3 ? 3 : 2
     end
 
+    # The stored video a student watched. v5 is served only for its exact
+    # source; v3 also for another one, then the newest.
+    def self.watched(topic_id:, language:, fingerprint:)
+      served = where(topic_id: topic_id, language: language, status: ['ready', RAW])
+      exact = served.where(source_fingerprint: fingerprint).order(schema_version: :desc).first if fingerprint.present?
+      exact || served.where(schema_version: 3).order(created_at: :desc).first
+    end
+
     def raw?
       status == RAW
+    end
+
+    def served?
+      status == 'ready' || raw?
+    end
+
+    # MAX_STEPS when the text of a job cannot be read here.
+    def step_count
+      count = SolutionSteps.of(solution_json).size
+      count.zero? ? MAX_STEPS : count
+    end
+
+    # Without its fingerprint the row no longer takes the place of the next
+    # video. No validation: an old row must be hideable too.
+    def hide!
+      update_columns(status: HIDDEN, source_fingerprint: nil, updated_at: Time.zone.now)
     end
 
     private

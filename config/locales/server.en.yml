@@ -35,3 +35,21 @@ en:
         The new AI features used ₺%{spent} of this month's ₺%{limit}.
 
         Questions without an account are closed until next month. The other features go on with their daily limits per student.
+    sorumatik_photo_drops:
+      title: "Sending questions may be broken"
+      subject_template: "%{percent}%% of the members who uploaded a photo sent no question"
+      text_body_template: |
+        In the last 24 hours %{lost} of %{uploaded} members who uploaded a photo from the app sent no question within 10 minutes. The alert starts above 10%% and at least 5 people.
+
+        Sending questions may be broken. Send a question with a photo from the app with a test account to check.
+
+        This message comes at most once a day.
+    sorumatik_step_report:
+      title: "Video hidden"
+      subject_template: "Students found step %{step} of a video solution wrong"
+      text_body_template: |
+        %{count} students said that step %{step} of this video is wrong: %{url}
+
+        Reasons: %{reasons}
+
+        The video is hidden. The next student who opens it gets a new one. You do not have to do anything; check the answer in the topic too if you like.

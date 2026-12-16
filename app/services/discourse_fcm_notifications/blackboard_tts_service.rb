@@ -382,6 +382,5 @@ module DiscourseFcmNotifications
       text.gsub!(/[{}]/, ' ')
       text.squeeze(' ').strip
     end
-    private_class_method :clean_speech_math
   end
 end
