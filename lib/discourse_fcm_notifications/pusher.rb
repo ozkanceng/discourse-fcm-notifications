@@ -164,22 +164,43 @@ module ::DiscourseFcmNotifications
         (SiteSetting.default_locale if defined?(SiteSetting)) || I18n.locale).to_s
     end
 
-    # Sends the compact weekly study summary. The payload type is consumed by
-    # the Flutter client to open the progress screen directly.
-    def self.push_smart_recap(user, summary, locale: nil)
-      title = case language_for(user, locale).downcase.split(/[-_]/).first
-              when 'tr' then 'Haftalık çalışma özeti'
-              when 'es' then 'Resumen semanal de estudio'
-              when 'hi' then 'साप्ताहिक अध्ययन सारांश'
-              when 'id' then 'Ringkasan belajar mingguan'
-              else 'Weekly study recap'
-              end
+    WEEKLY_RECAP_TEXT = {
+      'tr' => { title: 'Haftalık özetin hazır', questions: 'Bu hafta %{count} soru sordun.',
+                activities: 'Bu hafta %{count} çalışma yaptın.', hardest: 'En çok zorlandığın konu: %{topic}.',
+                lesson: 'Önerilen ders: %{title}.' },
+      'en' => { title: 'Your weekly summary is ready', questions: 'Questions this week: %{count}.',
+                activities: 'Study activities this week: %{count}.', hardest: 'Your hardest topic: %{topic}.',
+                lesson: 'Suggested lesson: %{title}.' },
+      'es' => { title: 'Tu resumen semanal está listo', questions: 'Preguntas esta semana: %{count}.',
+                activities: 'Actividades de estudio esta semana: %{count}.', hardest: 'Tu tema más difícil: %{topic}.',
+                lesson: 'Lección recomendada: %{title}.' },
+      'hi' => { title: 'आपका साप्ताहिक सारांश तैयार है', questions: 'इस हफ़्ते के प्रश्न: %{count}।',
+                activities: 'इस हफ़्ते की पढ़ाई गतिविधियाँ: %{count}।', hardest: 'सबसे कठिन विषय: %{topic}।',
+                lesson: 'सुझाया गया पाठ: %{title}।' },
+      'id' => { title: 'Ringkasan mingguanmu siap', questions: 'Pertanyaan minggu ini: %{count}.',
+                activities: 'Aktivitas belajar minggu ini: %{count}.', hardest: 'Topik tersulitmu: %{topic}.',
+                lesson: 'Pelajaran yang disarankan: %{title}.' },
+    }.freeze
+
+    # The Sunday summary; [recap] comes from WeeklyRecap. `type` opens the summary
+    # card. Apps before 3.3.35 do not know it and read `action` first, which opens
+    # their progress screen.
+    def self.push_weekly_recap(user, recap)
+      text = WEEKLY_RECAP_TEXT[language_for(user).downcase.split(/[-_]/).first] || WEEKLY_RECAP_TEXT['en']
+      lines = [recap[:questions].positive? ? format(text[:questions], count: recap[:questions])
+                                           : format(text[:activities], count: recap[:activities])]
+      lines << format(text[:hardest], topic: recap[:hardest]) if recap[:hardest]
+      lines << format(text[:lesson], title: recap[:suggested_lesson_title]) if recap[:suggested_lesson_title]
+      # Braces: without them Ruby 3 takes the message for keyword arguments.
       self.send_notification(
         user,
-        title: title,
-        message: summary.to_s.truncate(240),
-        url: Discourse.base_url,
-        type: 'smart_recap'
+        {
+          title: text[:title],
+          message: lines.join(' ').truncate(240),
+          url: Discourse.base_url,
+          type: 'weekly_recap',
+          action: 'smart_recap',
+        },
       )
     end
 
@@ -385,6 +406,7 @@ module ::DiscourseFcmNotifications
         "linked_obj_data" => message_hash[:url].to_s,
         "type" => message_hash[:type].to_s.presence || 'notification_tab',
       }
+      data_payload["action"] = message_hash[:action].to_s if message_hash[:action].present?
       data_payload["topic_id"] = message_hash[:topic_id].to_s if message_hash[:topic_id].present?
       data_payload["post_number"] = message_hash[:post_number].to_s if message_hash[:post_number].present?
       data_payload["deep_link"] = message_hash[:deep_link].to_s if message_hash[:deep_link].present?
