@@ -44,3 +44,12 @@ en:
         Sending questions may be broken. Send a question with a photo from the app with a test account to check.
 
         This message comes at most once a day.
+    sorumatik_step_report:
+      title: "Video hidden"
+      subject_template: "Students found step %{step} of a video solution wrong"
+      text_body_template: |
+        %{count} students said that step %{step} of this video is wrong: %{url}
+
+        Reasons: %{reasons}
+
+        The video is hidden. The next student who opens it gets a new one. You do not have to do anything; check the answer in the topic too if you like.

@@ -27,7 +27,7 @@ module ::Jobs
 
     def earlier_solution?(solution)
       DiscourseFcmNotifications::BlackboardSolution
-        .where(topic_id: solution.topic_id, status: 'ready')
+        .where(topic_id: solution.topic_id, status: ['ready', DiscourseFcmNotifications::BlackboardSolution::HIDDEN])
         .where('id < ?', solution.id)
         .exists?
     end

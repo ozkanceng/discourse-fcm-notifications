@@ -25,6 +25,7 @@ Discourse::Application.routes.draw do
     post '/blackboard-solutions/:topic_id/generate' => 'blackboard_solutions#generate'
     post '/blackboard-solutions/:topic_id' => 'blackboard_solutions#store'
     post '/blackboard-solutions/:topic_id/audio' => 'blackboard_solutions#upload_audio'
+    post '/blackboard-solutions/:topic_id/report' => 'step_reports#create'
     post '/blackboard-jobs/finished' => 'blackboard_jobs#finished'
     post '/payment-issues' => 'payment_issues#create'
     post '/ai-budget-alerts' => 'ai_budget_alerts#create'

@@ -14,4 +14,9 @@ unless Rake::Task.task_defined?('sorumatik:weekly_report')
     puts "Fotoğraf yükleyen #{drops[:uploaded]} üyenin #{drops[:lost]} tanesi 10 dakikada soru göndermedi" \
          "#{' (uyarı sınırı aşıldı)' if DiscourseFcmNotifications::PhotoDrops.alarm?(drops)}"
   end
+
+  desc 'Sorumatik: video steps students reported as wrong, most reported first (read-only)'
+  task 'sorumatik:step_reports' => :environment do
+    puts DiscourseFcmNotifications::StepReport.table
+  end
 end
